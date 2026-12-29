@@ -5,160 +5,101 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0a0f12" />
   <title>GPS Sata HUD</title>
-
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-    html, body { height: 100%; width: 100%; overflow: hidden; background: #090d11; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #fff; }
-    #map { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; background: #0d161f; transform-origin: center center; transition: transform 0.25s ease; }
+    html, body { height: 100%; width: 100%; overflow: hidden; background: #090d11; font-family: system-ui, sans-serif; color: #fff; }
+    #map, #fallbackCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #map { z-index: 1; }
+    #fallbackCanvas { z-index: 2; display: none; }
 
     .top-banner {
       position: absolute; top: 10px; left: 10px; right: 10px; z-index: 20;
-      background: linear-gradient(135deg, #0d6a5a 0%, #094f43 100%);
-      border-radius: 18px; padding: 10px 14px;
-      display: flex; align-items: center; gap: 12px;
-      box-shadow: 0 10px 28px rgba(0,0,0,0.45);
-      border: 1px solid rgba(255,255,255,0.16);
+      background: #0b5d4f; border-radius: 16px; padding: 10px 14px;
+      display: flex; align-items: center; gap: 10px;
     }
-    .turn-img-box {
-      width: 48px; height: 48px; border-radius: 12px;
-      background: rgba(0,0,0,0.28); display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-    }
-    .turn-info { overflow: hidden; flex: 1; }
-    .turn-label { font-size: 12px; color: #cceee6; font-weight: 600; }
-    .turn-street { font-size: 18px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .turn-street { font-size: 17px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .turn-label { font-size: 12px; color: #cceee6; }
 
-    /* Seletor de veículo */
     .mode-bar {
-      position: absolute; top: 82px; left: 10px; right: 10px; z-index: 20;
-      display: flex; gap: 6px; justify-content: space-between;
+      position: absolute; top: 76px; left: 10px; right: 64px; z-index: 20;
+      display: flex; gap: 5px;
     }
     .mode-btn {
-      flex: 1; padding: 7px 6px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.16);
-      background: rgba(13,17,21,0.88); color: #cbd5e1; font-size: 12px; font-weight: 700; cursor: pointer;
+      flex: 1; padding: 6px 4px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(13,17,21,0.92); color: #cbd5e1; font-size: 11px; font-weight: 700;
     }
-    .mode-btn.active { background: #1d4ed8; color: #fff; border-color: #93c5fd; }
-
-    .alert-toast {
-      position: absolute; top: 124px; left: 50%; transform: translateX(-50%);
-      z-index: 30; background: rgba(185, 28, 28, 0.95); color: #fff;
-      padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 800;
-      display: none; max-width: 92vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    .alert-toast.signal { background: rgba(180, 83, 9, 0.95); }
-    .alert-toast.show { display: block; }
+    .mode-btn.active { background: #1d4ed8; color: #fff; }
 
     .speed-card {
-      position: absolute; left: 12px; bottom: 138px; z-index: 20;
-      width: 72px; height: 72px; border-radius: 18px;
-      background: rgba(10,14,18,0.92); border: 2px solid rgba(255,255,255,0.22);
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      position: absolute; left: 12px; bottom: 128px; z-index: 20;
+      width: 68px; height: 68px; border-radius: 16px; background: rgba(10,14,18,0.92);
+      border: 2px solid rgba(255,255,255,0.25); display: flex; flex-direction: column; align-items: center; justify-content: center;
     }
-    .speed-val { font-size: 27px; font-weight: 800; line-height: 1; }
-    .speed-unit { font-size: 11px; color: #b8c4cc; margin-top: 2px; font-weight: 600; }
+    .speed-val { font-size: 26px; font-weight: 800; line-height: 1; }
 
     .fab-stack {
-      position: absolute; right: 10px; bottom: 138px; z-index: 20;
-      display: flex; flex-direction: column; gap: 7px;
+      position: absolute; right: 10px; top: 76px; z-index: 25;
+      display: flex; flex-direction: column; gap: 8px;
     }
     .fab {
-      width: 44px; height: 44px; border-radius: 50%;
-      border: 1px solid rgba(255,255,255,0.18); background: rgba(14,18,22,0.92);
-      color: #fff; font-size: 17px; display: flex; align-items: center; justify-content: center; cursor: pointer;
+      width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(14,18,22,0.94); color: #fff; font-size: 16px; font-weight: 700;
     }
-    .fab.active { background: #1d4ed8; border-color: #60a5fa; }
 
     .road-pill {
-      position: absolute; left: 50%; transform: translateX(-50%); bottom: 102px; z-index: 20;
-      background: rgba(255,255,255,0.95); color: #0b4a99;
-      padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      position: absolute; left: 50%; transform: translateX(-50%); bottom: 96px; z-index: 20;
+      background: #fff; color: #0b4a99; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
       max-width: 88vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
 
     .bottom-bar {
       position: absolute; left: 0; right: 0; bottom: 0; z-index: 25;
-      background: #0d1115; border-top-left-radius: 24px; border-top-right-radius: 24px;
-      padding: 12px 18px 20px; display: flex; align-items: center; justify-content: space-between;
-      border-top: 1px solid rgba(255,255,255,0.08);
+      background: #0d1115; padding: 12px 16px 18px; display: flex; align-items: center; justify-content: space-between;
     }
-    .circle-btn {
-      width: 48px; height: 48px; border-radius: 50%;
-      border: 1.5px solid rgba(255,255,255,0.25); background: rgba(255,255,255,0.06);
-      color: #fff; font-size: 20px; display: flex; align-items: center; justify-content: center; cursor: pointer;
-    }
-    .eta-box { text-align: center; flex: 1; padding: 0 10px; }
-    .eta-time { font-size: 24px; font-weight: 800; color: #7ee787; line-height: 1.1; }
-    .eta-meta { font-size: 13px; color: #a9b4bd; margin-top: 3px; font-weight: 500; }
+    .circle-btn { width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.25); background: transparent; color: #fff; font-size: 18px; }
+    .eta-box { text-align: center; flex: 1; }
+    .eta-time { font-size: 24px; font-weight: 800; color: #7ee787; }
+    .eta-meta { font-size: 13px; color: #a9b4bd; }
 
-    .modal {
-      position: absolute; inset: 0; z-index: 60; background: rgba(0,0,0,0.82);
-      display: none; align-items: center; justify-content: center; padding: 14px;
-    }
+    .modal { position: absolute; inset: 0; z-index: 60; background: rgba(0,0,0,0.82); display: none; align-items: center; justify-content: center; padding: 14px; }
     .modal.open { display: flex; }
-    .card {
-      width: 100%; max-width: 480px; background: #12171c;
-      border: 1px solid rgba(255,255,255,0.16); border-radius: 20px; padding: 16px;
-      max-height: 90vh; overflow-y: auto;
-    }
+    .card { width: 100%; max-width: 440px; background: #12171c; border-radius: 18px; padding: 16px; max-height: 85vh; overflow-y: auto; }
     .row { display: flex; gap: 8px; margin-bottom: 10px; }
-    .input {
-      width: 100%; background: #0a0d10; border: 1px solid #2d3748;
-      border-radius: 12px; padding: 11px 13px; color: #fff; font-size: 14px; outline: none;
-    }
-    .btn {
-      background: #2563eb; color: #fff; border: none; border-radius: 12px;
-      padding: 10px 14px; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-block; text-align: center;
-    }
-    .btn.sec { background: #374151; }
-    .results { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
-    .result-item { padding: 10px 12px; background: rgba(255,255,255,0.06); border-radius: 12px; font-size: 13px; cursor: pointer; }
-    .preview-box { margin: 10px 0; border-radius: 14px; overflow: hidden; border: 1px solid rgba(255,255,255,0.14); background: #0a0d10; }
-    .preview-img { width: 100%; height: 190px; object-fit: cover; display: block; }
-    .info-box { background: rgba(255,255,255,0.05); border-radius: 12px; padding: 10px 12px; font-size: 13px; line-height: 1.45; margin-bottom: 10px; color: #e2e8f0; }
+    .input { flex: 1; background: #0a0d10; border: 1px solid #2d3748; border-radius: 10px; padding: 10px; color: #fff; }
+    .btn { background: #2563eb; color: #fff; border: none; border-radius: 10px; padding: 10px 14px; font-weight: 700; }
+    .result-item { padding: 9px; background: rgba(255,255,255,0.06); border-radius: 10px; margin-bottom: 6px; font-size: 13px; }
   </style>
 </head>
 <body>
   <div id="map"></div>
+  <canvas id="fallbackCanvas"></canvas>
 
   <div class="top-banner">
-    <div class="turn-img-box" id="turnSvgBox">
-      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 19V5"/><path d="M5 12l7-7 7 7"/>
-      </svg>
-    </div>
-    <div class="turn-info">
-      <div class="turn-label" id="turnLabel">A iniciar...</div>
+    <div style="font-size:26px;">↑</div>
+    <div style="overflow:hidden;">
+      <div class="turn-label" id="turnLabel">Pronto</div>
       <div class="turn-street" id="turnStreet">GPS Sata HUD</div>
     </div>
   </div>
 
-  <!-- Modos de deslocamento -->
   <div class="mode-bar">
-    <button class="mode-btn active" data-mode="driving" data-label="Carro">🚗 Carro</button>
-    <button class="mode-btn" data-mode="moto" data-label="Moto">🏍️ Moto</button>
-    <button class="mode-btn" data-mode="cycling" data-label="Bike">🚲 Bike</button>
-    <button class="mode-btn" data-mode="foot" data-label="A pé">🚶 A pé</button>
+    <button class="mode-btn active" data-mode="driving" data-label="Carro">Carro</button>
+    <button class="mode-btn" data-mode="moto" data-label="Moto">Moto</button>
+    <button class="mode-btn" data-mode="cycling" data-label="Bike">Bike</button>
+    <button class="mode-btn" data-mode="foot" data-label="A pé">A pé</button>
   </div>
-
-  <div class="alert-toast" id="alertToast">⚠️ Radar</div>
-  <div class="speed-card"><div class="speed-val" id="speedVal">0</div><div class="speed-unit">km/h</div></div>
 
   <div class="fab-stack">
-    <button class="fab" id="btnZoomIn" title="Zoom +">➕</button>
-    <button class="fab" id="btnZoomOut" title="Zoom -">➖</button>
-    <button class="fab active" id="btnCam" title="Câmera: Frente / Cima / Rota">🎥</button>
-    <button class="fab active" id="btnRecenter" title="Centralizar">🧭</button>
-    <button class="fab" id="btnSearch" title="Buscar">🔍</button>
-    <button class="fab" id="btnBrief" title="Resumo da rota e voz">🗣</button>
-    <button class="fab" id="btnAddSpot" title="Ponto">📸</button>
-    <button class="fab active" id="btnVoice" title="Voz">🔊</button>
-    <button class="fab" id="btnLayer" title="Camada">🗺️</button>
-    <button class="fab" id="btnSim" title="Simular">▶️</button>
+    <button class="fab" id="btnZoomIn">+</button>
+    <button class="fab" id="btnZoomOut">-</button>
+    <button class="fab" id="btnSearch">🔍</button>
+    <button class="fab" id="btnVoice">🔊</button>
+    <button class="fab" id="btnSim">▶</button>
   </div>
 
-  <div class="road-pill" id="roadPill">A carregar mapa...</div>
+  <div class="speed-card"><div class="speed-val" id="speedVal">0</div><div style="font-size:11px;color:#b8c4cc;">km/h</div></div>
+  <div class="road-pill" id="roadPill">A aguardar sinal...</div>
 
   <div class="bottom-bar">
     <button class="circle-btn" id="btnClear">✕</button>
@@ -166,229 +107,124 @@
       <div class="eta-time" id="etaTime">-- min</div>
       <div class="eta-meta" id="etaMeta">0 km • --:--</div>
     </div>
-    <button class="circle-btn" id="btnStartGps">📍</button>
+    <button class="circle-btn" id="btnGps">📍</button>
   </div>
 
-  <!-- Busca + Prévia do endereço -->
   <div class="modal" id="searchModal">
     <div class="card">
       <div class="row">
-        <input class="input" id="searchInput" placeholder="Buscar rua, número ou ponto..." />
+        <input class="input" id="searchInput" placeholder="Buscar endereço..." />
         <button class="btn" id="btnDoSearch">Ir</button>
       </div>
-      <div class="results" id="resultsList"></div>
-
-      <div id="placePreview" style="display:none;margin-top:10px;">
-        <div class="preview-box">
-          <img id="previewImg" class="preview-img" src="" alt="Prévia do local" />
-        </div>
-        <div class="info-box" id="previewInfo"></div>
-        <div class="row">
-          <button class="btn" style="flex:1;" id="btnConfirmRoute">Iniciar rota aqui</button>
-          <a class="btn sec" id="btnStreetView" target="_blank" rel="noopener">Rua / SV</a>
-        </div>
-      </div>
-
-      <button class="btn sec" style="width:100%;margin-top:8px;" onclick="closeModals()">Fechar</button>
+      <div id="resultsList"></div>
+      <button class="btn" style="width:100%;background:#374151;margin-top:8px;" onclick="document.getElementById('searchModal').classList.remove('open')">Fechar</button>
     </div>
   </div>
 
-  <!-- Resumo / Trânsito / Voz -->
-  <div class="modal" id="briefModal">
-    <div class="card">
-      <h3 style="font-size:18px;margin-bottom:8px;">Resumo da rota e alertas</h3>
-      <div class="info-box" id="briefText">Trace uma rota para ver pontos de semáforo, radar e desembarque.</div>
-      <div class="row">
-        <button class="btn" style="flex:1;" id="btnSpeakNow">Falar agora</button>
-        <button class="btn sec" onclick="closeModals()">Fechar</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Embarque / Desembarque -->
-  <div class="modal" id="spotModal">
-    <div class="card">
-      <h3 id="spotTitle" style="font-size:18px;margin-bottom:4px;">Embarque / Desembarque</h3>
-      <div id="spotObs" style="font-size:13px;color:#cbd5e1;"></div>
-      <div class="preview-box"><img id="spotPhoto" class="preview-img" src="" alt="Foto" /></div>
-      <div id="spotForm" style="display:none;margin-top:8px;">
-        <input class="input" id="newSpotTitle" placeholder="Nome do ponto" style="margin-bottom:8px;" />
-        <input class="input" id="newSpotPhoto" placeholder="URL da foto (https://...)" style="margin-bottom:8px;" />
-        <input class="input" id="newSpotObs" placeholder="Observação de desembarque" style="margin-bottom:8px;" />
-        <button class="btn" style="width:100%;margin-bottom:8px;" id="btnSaveSpot">Guardar ponto aqui</button>
-        <button class="btn sec" style="width:100%;margin-bottom:8px;" id="btnExportJson">Copiar JSON</button>
-      </div>
-      <button class="btn sec" style="width:100%;" onclick="closeModals()">Fechar</button>
-    </div>
-  </div>
-
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-    let currentLat = -26.763, currentLng = -48.671, currentHeading = 0;
-    let transportMode = 'driving', transportLabel = 'Carro';
-    let camMode = 'forward'; // forward | top | overview
-    let followMode = true, voiceEnabled = true, isSatellite = true;
-    let watchId = null, simTimer = null, routeLine = null, routeCoords = [];
-    let selectedPlace = null, routeSummaryText = '';
-    let spots = [], extraRadars = [], routePois = [], poiLayerGroup = null;
-    let map = null, satLayer = null, osmLayer = null, userMarker = null;
+    let lat = -26.763, lng = -48.671, mode = 'driving', modeLabel = 'Carro';
+    let map = null, marker = null, line = null, route = [], simTimer = null, voiceOn = true, fallbackMode = false;
 
-    function setPill(msg) { const el = document.getElementById('roadPill'); if (el) el.textContent = msg; }
-    window.addEventListener('error', (e) => setPill('Erro: ' + (e.message || 'JS')));
-    function closeModals() { document.querySelectorAll('.modal').forEach(m => m.classList.remove('open')); }
-
-    function speak(text, force = false) {
-      if (!text) return;
-      routeSummaryText = text;
-      document.getElementById('briefText').textContent = text;
-      if (!voiceEnabled && !force) return;
-      try {
-        if (!('speechSynthesis' in window)) return;
-        speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = 'pt-BR';
-        u.rate = 1.02;
-        const voices = speechSynthesis.getVoices ? speechSynthesis.getVoices() : [];
-        const ptVoice = voices.find(v => /pt[-_]BR/i.test(v.lang));
-        if (ptVoice) u.voice = ptVoice;
-        speechSynthesis.speak(u);
-      } catch (_) {}
+    function setPill(t) { document.getElementById('roadPill').textContent = t; }
+    function speak(t) {
+      if (!voiceOn || !('speechSynthesis' in window)) return;
+      try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'pt-BR'; speechSynthesis.speak(u); } catch (_) {}
     }
 
-    function applyCameraTransform() {
-      const mapEl = document.getElementById('map');
-      if (!mapEl) return;
-      if (camMode === 'forward') {
-        mapEl.style.transform = `scale(1.14) rotate(${-currentHeading}deg)`;
-      } else if (camMode === 'top') {
-        mapEl.style.transform = 'scale(1) rotate(0deg)';
-      } else {
-        mapEl.style.transform = 'scale(1) rotate(0deg)';
-        if (map && routeLine) map.fitBounds(routeLine.getBounds(), { padding: [45, 45] });
-      }
+    function drawFallback() {
+      const c = document.getElementById('fallbackCanvas');
+      c.style.display = 'block';
+      c.width = window.innerWidth; c.height = window.innerHeight;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#0d161f'; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      for (let x = 0; x < c.width; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, c.height); ctx.stroke(); }
+      for (let y = 0; y < c.height; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(c.width, y); ctx.stroke(); }
+      ctx.fillStyle = '#2563eb'; ctx.beginPath(); ctx.arc(c.width / 2, c.height / 2, 12, 0, Math.PI * 2); ctx.fill();
     }
 
     function initMap() {
+      if (typeof L === 'undefined') { fallbackMode = true; drawFallback(); setPill('Modo HUD offline'); return; }
       try {
-        if (typeof L === 'undefined') { setPill('Sem Leaflet'); return; }
-        map = L.map('map', { zoomControl: false, attributionControl: false }).setView([currentLat, currentLng], 16);
-        satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 });
-        osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 });
-        satLayer.addTo(map);
-        poiLayerGroup = L.layerGroup().addTo(map);
-        userMarker = L.circleMarker([currentLat, currentLng], { radius: 10, color: '#fff', weight: 3, fillColor: '#2563eb', fillOpacity: 1 }).addTo(map);
-        map.on('dragstart', () => { followMode = false; document.getElementById('btnRecenter').classList.remove('active'); });
+        map = L.map('map', { zoomControl: false, attributionControl: false }).setView([lat, lng], 16);
+        const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 });
+        tiles.on('tileerror', () => setPill('Sem dados para mapa (GPS ativo)'));
+        tiles.addTo(map);
+        marker = L.circleMarker([lat, lng], { radius: 10, color: '#fff', weight: 3, fillColor: '#2563eb', fillOpacity: 1 }).addTo(map);
         setPill('Mapa pronto');
-      } catch (e) { setPill('Erro mapa: ' + e.message); }
+      } catch (_) { fallbackMode = true; drawFallback(); setPill('Modo HUD offline'); }
     }
 
-    function updatePosition(lat, lng, speedMs, heading) {
-      currentLat = lat; currentLng = lng;
-      if (typeof heading === 'number' && !isNaN(heading)) currentHeading = heading;
-      const kmh = speedMs && speedMs > 0 ? Math.round(speedMs * 3.6) : 0;
-      document.getElementById('speedVal').textContent = kmh;
-      setPill(`${lat.toFixed(5)}, ${lng.toFixed(5)} • ${transportLabel}`);
-      if (map && userMarker) {
-        userMarker.setLatLng([lat, lng]);
-        if (followMode && camMode !== 'overview') map.panTo([lat, lng], { animate: true });
-      }
-      applyCameraTransform();
-      checkSpotArrival(lat, lng);
+    function setPos(nLat, nLng, speedMs) {
+      lat = nLat; lng = nLng;
+      document.getElementById('speedVal').textContent = speedMs > 0 ? Math.round(speedMs * 3.6) : 0;
+      setPill(`${lat.toFixed(5)}, ${lng.toFixed(5)} • ${modeLabel}`);
+      if (map && marker) { marker.setLatLng([lat, lng]); map.panTo([lat, lng], { animate: false }); }
     }
 
-    function distMeters(lat1, lon1, lat2, lon2) {
-      const R = 6371000, dLat = (lat2 - lat1) * Math.PI / 180, dLon = (lon2 - lon1) * Math.PI / 180;
-      const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
-      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    }
-
-    function checkSpotArrival(lat, lng) {
-      const match = spots.find(s => distMeters(lat, lng, s.lat, s.lng) < 65);
-      if (match) {
-        const toast = document.getElementById('alertToast');
-        toast.textContent = `📍 Desembarque: ${match.titulo}`;
-        toast.className = 'alert-toast show signal';
-      }
-    }
-
-    async function startRealGPS() {
-      document.getElementById('turnLabel').textContent = 'A pedir GPS...';
-      try {
-        const capGeo = window.Capacitor?.Plugins?.Geolocation;
-        if (capGeo?.requestPermissions) await capGeo.requestPermissions();
-      } catch (_) {}
+    async function startGps() {
+      try { const g = window.Capacitor?.Plugins?.Geolocation; if (g?.requestPermissions) await g.requestPermissions(); } catch (_) {}
       if (!navigator.geolocation) return;
-      stopSimulation();
-      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
-      watchId = navigator.geolocation.watchPosition(
-        (pos) => {
-          document.getElementById('turnLabel').textContent = `GPS ativo (${transportLabel})`;
-          document.getElementById('turnStreet').textContent = 'Em tempo real';
-          updatePosition(pos.coords.latitude, pos.coords.longitude, pos.coords.speed, pos.coords.heading);
-        },
-        (err) => {
-          document.getElementById('turnLabel').textContent = 'Aviso GPS';
-          document.getElementById('turnStreet').textContent = err.message || 'Use Simular (▶)';
-        },
-        { enableHighAccuracy: true, maximumAge: 2000, timeout: 12000 }
+      navigator.geolocation.watchPosition(
+        (p) => { document.getElementById('turnLabel').textContent = 'GPS ativo'; setPos(p.coords.latitude, p.coords.longitude, p.coords.speed || 0); },
+        () => { document.getElementById('turnLabel').textContent = 'Sem sinal GPS'; },
+        { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 }
       );
     }
 
-    async function loadSpots() {
+    async function search(q) {
+      const box = document.getElementById('resultsList');
+      box.innerHTML = '<div class="result-item">A procurar...</div>';
       try {
-        const res = await fetch('./spots.json');
-        const data = await res.json();
-        const local = JSON.parse(localStorage.getItem('sata_local_spots') || '[]');
-        spots = [...(data.embarque_desembarque || []), ...local];
-        extraRadars = data.radares_extras || [];
-        renderPois();
+        const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=br&q=${encodeURIComponent(q)}`);
+        const arr = await r.json();
+        box.innerHTML = '';
+        arr.forEach(item => {
+          const d = document.createElement('div'); d.className = 'result-item'; d.textContent = item.display_name;
+          d.onclick = () => { document.getElementById('searchModal').classList.remove('open'); calcRoute(parseFloat(item.lat), parseFloat(item.lon), item.display_name.split(',')[0]); };
+          box.appendChild(d);
+        });
+      } catch (_) { box.innerHTML = '<div class="result-item">Sem ligação à internet.</div>'; }
+    }
+
+    async function calcRoute(dLat, dLng, name) {
+      const profile = mode === 'cycling' ? 'cycling' : (mode === 'foot' ? 'foot' : 'driving');
+      try {
+        const r = await fetch(`https://router.project-osrm.org/route/v1/${profile}/${lng},${lat};${dLng},${dLat}?overview=full&geometries=geojson`);
+        const j = await r.json();
+        const rt = j.routes?.[0]; if (!rt) return;
+        route = rt.geometry.coordinates.map(c => [c[1], c[0]]);
+        if (map) { if (line) map.removeLayer(line); line = L.polyline(route, { color: '#5b21ff', weight: 6 }).addTo(map); map.fitBounds(line.getBounds(), { padding: [35, 35] }); }
+        const mins = Math.max(1, Math.round(rt.duration / 60));
+        document.getElementById('etaTime').textContent = `${mins} min`;
+        document.getElementById('etaMeta').textContent = `${(rt.distance / 1000).toFixed(1)} km • ${modeLabel}`;
+        document.getElementById('turnStreet').textContent = name;
+        speak(`Rota em modo ${modeLabel} para ${name}, ${mins} minutos`);
       } catch (_) {}
     }
 
-    function renderPois() {
-      if (!map || !poiLayerGroup) return;
-      poiLayerGroup.clearLayers();
-      spots.forEach(s => {
-        const m = L.circleMarker([s.lat, s.lng], { radius: 8, color: '#fff', weight: 2, fillColor: '#16a34a', fillOpacity: 1 });
-        m.on('click', () => openSpotModal(s, false));
-        m.addTo(poiLayerGroup);
-      });
-      extraRadars.forEach(r => L.circleMarker([r.lat, r.lng], { radius: 7, color: '#fff', weight: 2, fillColor: '#dc2626', fillOpacity: 1 }).addTo(poiLayerGroup));
-      routePois.forEach(p => L.circleMarker([p.lat, p.lng], { radius: 6, color: '#fff', weight: 1.5, fillColor: p.kind === 'radar' ? '#dc2626' : '#d97706', fillOpacity: 0.95 }).addTo(poiLayerGroup));
-    }
+    document.querySelectorAll('.mode-btn').forEach(b => b.onclick = () => {
+      document.querySelectorAll('.mode-btn').forEach(x => x.classList.remove('active'));
+      b.classList.add('active'); mode = b.dataset.mode; modeLabel = b.dataset.label; speak(`Modo ${modeLabel}`);
+    });
+    document.getElementById('btnZoomIn').onclick = () => map && map.zoomIn();
+    document.getElementById('btnZoomOut').onclick = () => map && map.zoomOut();
+    document.getElementById('btnSearch').onclick = () => document.getElementById('searchModal').classList.add('open');
+    document.getElementById('btnDoSearch').onclick = () => { const q = document.getElementById('searchInput').value.trim(); if (q) search(q); };
+    document.getElementById('btnVoice').onclick = (e) => { voiceOn = !voiceOn; e.target.textContent = voiceOn ? '🔊' : '🔇'; };
+    document.getElementById('btnGps').onclick = startGps;
+    document.getElementById('btnClear').onclick = () => { if (simTimer) { clearInterval(simTimer); simTimer = null; } if (map && line) { map.removeLayer(line); line = null; } route = []; };
+    document.getElementById('btnSim').onclick = () => {
+      if (simTimer) { clearInterval(simTimer); simTimer = null; return; }
+      if (!route.length) route = [[lat, lng], [lat + 0.004, lng + 0.003], [lat + 0.008, lng + 0.006]];
+      let i = 0;
+      simTimer = setInterval(() => { const p = route[i % route.length]; setPos(p[0], p[1], 12); i++; }, 700);
+    };
 
-    function openSpotModal(spot, creating) {
-      document.getElementById('spotForm').style.display = creating ? 'block' : 'none';
-      document.getElementById('spotTitle').textContent = creating ? 'Guardar ponto atual' : (spot.titulo || 'Ponto');
-      document.getElementById('spotObs').textContent = creating ? `${currentLat.toFixed(5)}, ${currentLng.toFixed(5)}` : (spot.obs || '');
-      const img = document.getElementById('spotPhoto');
-      if (spot?.foto) { img.src = spot.foto; img.style.display = 'block'; } else { img.style.display = 'none'; }
-      document.getElementById('spotModal').classList.add('open');
-    }
-
-    function buildSatPreviewUrl(lat, lng) {
-      const z = 18, n = Math.pow(2, z);
-      const x = Math.floor((lng + 180) / 360 * n);
-      const latRad = lat * Math.PI / 180;
-      const y = Math.floor((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2 * n);
-      return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
-    }
-
-    async function searchPlaces(query) {
-      const list = document.getElementById('resultsList');
-      list.innerHTML = '<div class="result-item">A procurar...</div>';
-      try {
-        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=br&q=${encodeURIComponent(query)}`);
-        const data = await res.json();
-        list.innerHTML = data.length ? '' : '<div class="result-item">Sem resultados.</div>';
-        data.forEach(p => {
-          const div = document.createElement('div');
-          div.className = 'result-item';
-          div.textContent = p.display_name;
-          div.onclick = () => {
-            const lat = parseFloat(p.lat), lng = parseFloat(p.lon);
-            const matchedSpot = spots.find(s => distMeters(lat, lng, s.lat, s.lng) < 250);
-            selectedPlace = { lat, lng, name: p.display_name.split(',')[0], full: p.display_name, spot: matchedSpot };
-            document.getElementById('previewImg').src = matchedSpot?.foto || buildSatPreviewUrl(lat, lng);
-            document.getElementById('previewInfo').innerHTML = `<strong>${selectedPlace.name}</strong><br>${matchedSpot ? 'Desembarque cadastrado: ' + matchedSpot.obs : 'Prévia de satélite do local (sem foto de fachada ao vivo).'}`;
-            document.getElementById('btnStreetView').href = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lng}`;
-            document.getElementById('place
+    setTimeout(() => { if (!map && !fallbackMode) { fallbackMode = true; drawFallback(); setPill('Modo HUD offline'); } }, 3000);
+    initMap();
+    startGps();
+  </script>
+</body>
+</html>
