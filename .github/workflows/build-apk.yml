@@ -52,11 +52,23 @@ jobs:
           p.write_text(txt, encoding="utf-8")
           PY
 
-      - name: Build Debug APK
+      - name: Accept Licenses & Build Debug APK
         working-directory: android
         run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null 2>&1 || true
+          fi
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          set +e
+          ./gradlew assembleDebug --no-daemon --console=plain | tee build.log
+          EXIT_CODE=${PIPESTATUS[0]}
+          set -e
+          if [ "$EXIT_CODE" -ne 0 ]; then
+            echo "=== RESUMO DE ERROS ==="
+            grep -nE "FAILURE:|Execution failed|> Task .* FAILED|error:|Caused by:" build.log | tail -n 40 || true
+            exit "$EXIT_CODE"
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
