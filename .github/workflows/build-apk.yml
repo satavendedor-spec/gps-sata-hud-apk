@@ -21,13 +21,11 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
         with:
-          api-level: 34
-          build-tools-version: '34.0.0'
-          cache-disabled: true
-
-      - name: Accept Android Licenses
-        run: |
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          accept-android-sdk-licenses: true
+          packages: |
+            platform-tools
+            platforms;android-34
+            build-tools;34.0.0
 
       - name: Setup Node (Capacitor)
         uses: actions/setup-node@v4
