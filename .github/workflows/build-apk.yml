@@ -27,10 +27,10 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Install & Sync Capacitor (v6 - compatível com Java 17)
+      - name: Install & Sync Capacitor (v6 + Geolocation)
         run: |
           npm init -y
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/geolocation@6
           npx cap init "GPS Sata HUD" "com.sata.gpshud" --web-dir=www
           npx cap add android
           npx cap sync android
